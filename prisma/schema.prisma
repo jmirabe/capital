@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id                String    @id @default(uuid())
+  taxId             String?   @unique @map("tax_id") // NIF/CIF
+  name              String
+  normalizedName    String    @map("normalized_name")
+  status            String    @default("ACTIVE") // ACTIVE, INACTIVE, UNKNOWN
+  province          String?
+  constitutionDate  DateTime? @map("constitution_date")
+  cnae              String?
+  executiveSummary  String?   @map("executive_summary")
+  
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  aliases           CompanyAlias[]
+  events            OfficialEvent[]
+  administrators    AdministratorRelationship[]
+  trademarks        Trademark[]
+  contracts         PublicContract[]
+  grants            Grant[]
+  signals           CompanySignal[]
+
+  @@index([normalizedName])
+  @@map("companies")
+}
+
+model CompanyAlias {
+  id        String  @id @default(uuid())
+  companyId String  @map("company_id")
+  alias     String
+  
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([alias])
+  @@map("company_aliases")
+}
+
+model SourceRecord {
+  id                String   @id @default(uuid())
+  sourceName        String   @map("source_name") // BOE, BORME, PLACSP, BDNS, OEPM
+  sourceUrl         String?  @map("source_url")
+  fetchedAt         DateTime @default(now()) @map("fetched_at")
+  rawPayload        Json     @map("raw_payload")
+  normalizedPayload Json?    @map("normalized_payload")
+  status            String   @default("PENDING") // PENDING, PROCESSED, FAILED
+
+  events            OfficialEvent[]
+  administrators    AdministratorRelationship[]
+  trademarks        Trademark[]
+  contracts         PublicContract[]
+  grants            Grant[]
+
+  @@index([sourceName, status])
+  @@map("source_records")
+}
+
+model OfficialEvent {
+  id             String   @id @default(uuid())
+  companyId      String   @map("company_id")
+  date           DateTime
+  type           String   // CONSTITUTION, ADMINISTRATOR_CHANGE, ADDRESS_CHANGE, CAPITAL_INCREASE, OTHER
+  description    String
+  sourceRecordId String   @map("source_record_id")
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, date])
+  @@map("official_events")
+}
+
+model AdministratorRelationship {
+  id             String    @id @default(uuid())
+  companyId      String    @map("company_id")
+  name           String    @map("administrator_name")
+  normalizedName String    @map("normalized_name")
+  role           String
+  startDate      DateTime? @map("start_date")
+  endDate        DateTime? @map("end_date")
+  sourceRecordId String    @map("source_record_id")
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@index([normalizedName])
+  @@map("administrator_relationships")
+}
+
+model Trademark {
+  id             String    @id @default(uuid())
+  companyId      String    @map("company_id")
+  sign           String
+  status         String
+  classes        String[]
+  applicationDate DateTime? @map("application_date")
+  grantDate      DateTime? @map("grant_date")
+  sourceRecordId String    @map("source_record_id")
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Restrict)
+
+  @@map("trademarks")
+}
+
+model PublicContract {
+  id                   String   @id @default(uuid())
+  companyId            String   @map("company_id")
+  contractingAuthority String   @map("contracting_authority")
+  amount               Decimal
+  currency             String   @default("EUR")
+  awardDate            DateTime @map("award_date")
+  cpvCodes             String[] @map("cpv_codes")
+  description          String
+  sourceRecordId       String   @map("source_record_id")
+
+  company              Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceRecord         SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Restrict)
+
+  @@map("public_contracts")
+}
+
+model Grant {
+  id             String   @id @default(uuid())
+  companyId      String   @map("company_id")
+  grantor        String
+  amount         Decimal
+  currency       String   @default("EUR")
+  concessionDate DateTime @map("concession_date")
+  purpose        String
+  sourceRecordId String   @map("source_record_id")
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordId], references: [id], onDelete: Restrict)
+
+  @@map("grants")
+}
+
+model CompanySignal {
+  id         String   @id @default(uuid())
+  companyId  String   @map("company_id")
+  signalType String   @map("signal_type") // HIGH_ACTIVITY, CONTRACTOR, NEW_TRADEMARK
+  activeSince DateTime @default(now()) @map("active_since")
+  metadata   Json?
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, signalType])
+  @@map("company_signals")
+}

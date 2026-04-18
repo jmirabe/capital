@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Base de Datos PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: empresia_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-super_secret_password}
+      POSTGRES_DB: empresiapro
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - empresia_network
+
+  # Aplicación Web (Next.js)
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    container_name: empresia_web
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-super_secret_password}@postgres:5432/empresiapro?schema=public
+      - NODE_ENV=production
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+    networks:
+      - empresia_network
+
+  # Servidor Cron para los ETLs (Node.js)
+  # Este contenedor no expone puertos, solo se despierta para ejecutar scripts
+  etl_worker:
+    image: node:20-alpine
+    container_name: empresia_etl
+    restart: always
+    working_dir: /app
+    volumes:
+      - ./:/app
+    environment:
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-super_secret_password}@postgres:5432/empresiapro?schema=public
+    # Instalamos cron en alpine y ejecutamos el demonio crond en foreground
+    command: >
+      sh -c "npm install && npx prisma generate && crond -f -l 2"
+    depends_on:
+      - postgres
+    networks:
+      - empresia_network
+
+volumes:
+  postgres_data:
+
+networks:
+  empresia_network:
+    driver: bridge

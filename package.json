@@ -1,0 +1,24 @@
+{
+  "name": "capital-etl",
+  "version": "1.0.0",
+  "description": "ETL para Ingesta de Datos de Empresas Españolas",
+  "main": "index.js",
+  "scripts": {
+    "test:borme": "ts-node src/etl/jobs/test-borme.ts",
+    "test:placsp": "ts-node src/etl/jobs/test-placsp.ts",
+    "test:teju": "ts-node src/etl/jobs/test-teju.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@prisma/client": "^5.14.0",
+    "fast-xml-parser": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "prisma": "^5.14.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.5"
+  }
+}
